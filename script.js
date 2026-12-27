@@ -4,6 +4,9 @@ class SetGame {
         this.playedCount = 0;
         this.giveUpCount = 0;
         this.maxGiveUps = 3;
+        this.hintCount = 0;
+        this.maxHints = 7;
+        this.hintIndices = [];
         this.selectedIndices = [];
         this.cards = [];
         this.visibleCount = 12;
@@ -50,6 +53,7 @@ class SetGame {
     setupEventListeners() {
         document.getElementById('helpBtn').addEventListener('click', () => this.showHelp());
         document.getElementById('giveUpBtn').addEventListener('click', () => this.giveUp());
+        document.getElementById('hintBtn').addEventListener('click', () => this.showHint());
         document.getElementById('continueBtn').addEventListener('click', () => this.continueGame());
         document.getElementById('quitBtn').addEventListener('click', () => this.quitGame());
         
@@ -75,10 +79,7 @@ class SetGame {
                 cardElement.className = 'card';
                 cardElement.dataset.index = cardIndex;
                 
-                if (col === 6) {
-                    // Selected cards display column
-                    cardElement.className += ' placeholder';
-                } else if (cardIndex < this.cards.length) {
+                if (cardIndex < this.cards.length) {
                     // Regular card
                     this.renderCardContent(cardElement, this.cards[cardIndex]);
                     cardElement.addEventListener('click', () => this.toggleSelect(cardIndex));
@@ -135,6 +136,8 @@ class SetGame {
             return;
         }
         
+        this.stopHintFlash();
+        
         const selectedIndex = this.selectedIndices.indexOf(cardIndex);
         
         if (selectedIndex > -1) {
@@ -154,6 +157,8 @@ class SetGame {
             this.freeze = true;
             setTimeout(() => this.showResult(), 300);
         }
+        
+        this.updateUI();
     }
     
     updateCardSelection() {
@@ -202,6 +207,73 @@ class SetGame {
         }
         
         return { isValid, ruleDetails };
+    }
+    
+    findHintSet() {
+        const n = this.cards.length;
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+                for (let k = j + 1; k < n; k++) {
+                    const { isValid } = this.isValidSet(this.cards[i], this.cards[j], this.cards[k]);
+                    if (isValid) {
+                        return [i, j, k];
+                    }
+                }
+            }
+        }
+        return null;
+    }
+    
+    showHint() {
+        if (
+            this.freeze
+            || this.selectedIndices.length > 0
+            || this.hintIndices.length > 0
+            || this.hintCount >= this.maxHints
+        ) {
+            return;
+        }
+        
+        const hintSet = this.findHintSet();
+        if (!hintSet) {
+            const canGiveUp = this.giveUpCount < this.maxGiveUps && this.deck.length > 0;
+            if (canGiveUp) {
+                const shouldGiveUp = confirm(
+                    'No valid SET is currently on the board.\n\nWould you like to Give Up to add 3 extra cards?'
+                );
+                if (shouldGiveUp) {
+                    this.giveUp();
+                }
+            } else {
+                alert('No valid SET is currently on the board, and no extra cards can be added.');
+            }
+            this.updateUI();
+            return;
+        }
+        
+        this.hintCount++;
+        this.hintIndices = hintSet;
+        this.updateHintHighlight();
+        this.updateUI();
+    }
+    
+    updateHintHighlight() {
+        const cards = document.querySelectorAll('#cardGrid .card');
+        cards.forEach(card => {
+            const index = parseInt(card.dataset.index);
+            if (this.hintIndices.includes(index)) {
+                card.classList.add('hint');
+            } else {
+                card.classList.remove('hint');
+            }
+        });
+    }
+    
+    stopHintFlash() {
+        if (this.hintIndices.length > 0) {
+            this.hintIndices = [];
+            this.updateHintHighlight();
+        }
     }
     
     formatRuleExplanation(ruleDetails, isWin) {
@@ -265,6 +337,7 @@ class SetGame {
     
     continueGame() {
         document.getElementById('resultModal').style.display = 'none';
+        this.stopHintFlash();
         
         // Remove selected cards (sort in reverse order to maintain indices)
         const sortedIndices = [...this.selectedIndices].sort((a, b) => b - a);
@@ -308,6 +381,8 @@ class SetGame {
             return;
         }
         
+        this.stopHintFlash();
+        
         const extraCards = this.deck.splice(0, Math.min(3, this.deck.length));
         if (extraCards.length === 0) {
             alert('No more cards available in deck!');
@@ -331,9 +406,21 @@ class SetGame {
         if (remaining <= 0 || this.deck.length === 0) {
             giveUpBtn.disabled = true;
         }
+        
+        const hintBtn = document.getElementById('hintBtn');
+        const hintsRemaining = this.maxHints - this.hintCount;
+        hintBtn.textContent = `Hint (${hintsRemaining} left)`;
+        hintBtn.disabled = (
+            hintsRemaining <= 0
+            || this.freeze
+            || this.selectedIndices.length > 0
+            || this.hintIndices.length > 0
+        );
     }
     
     showHelp() {
+        this.stopHintFlash();
+        this.updateUI();
         document.getElementById('helpModal').style.display = 'block';
     }
     

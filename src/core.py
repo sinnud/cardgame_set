@@ -48,6 +48,16 @@ class SetGame:
         
         return is_valid, rule_details
     
+    def find_hint_set(self, cards):
+        n = len(cards)
+        for i in range(n):
+            for j in range(i + 1, n):
+                for k in range(j + 1, n):
+                    is_set, _ = self.is_valid_set(cards[i], cards[j], cards[k])
+                    if is_set:
+                        return (i, j, k)
+        return None
+    
     def process_selection(self, selected_cards):
         if len(selected_cards) != 3:
             return False, "Must select exactly 3 cards"

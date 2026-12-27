@@ -9,6 +9,7 @@ BASE_COLS = 4
 VISIBLE_CARDS = 12
 EXTRA_CARDS_PER_GIVEUP = 3
 MAX_GIVEUPS = 3
+MAX_HINTS = 7
 MAX_VISIBLE_CARDS = VISIBLE_CARDS + (EXTRA_CARDS_PER_GIVEUP * MAX_GIVEUPS)
 
 # Calculated thresholds
@@ -28,6 +29,11 @@ class SetGUI:
         self.visible_count = VISIBLE_CARDS
         self.give_up_count = 0
         self.max_give_ups = 3
+        self.hint_count = 0
+        self.max_hints = MAX_HINTS
+        self.hint_indices = []
+        self.hint_after_id = None
+        self.hint_flash_on = False
         self.played_count = 0
 
         self.create_desk()
@@ -82,6 +88,8 @@ class SetGUI:
         if self.freeze or idx >= self.visible_count:
             return
 
+        self.stop_hint_flash()
+
         if idx < VISIBLE_CARDS:
             row = idx // BASE_COLS
             col = idx % BASE_COLS
@@ -113,7 +121,11 @@ class SetGUI:
                 self.update_selected_display()
                 self.root.update()
                 self.freeze = True
+                self.update_hint_button()
                 self.show_popup()
+                return
+
+        self.update_hint_button()
 
     
     def draw_card_on_canvas(self, canvas, card):
@@ -180,13 +192,89 @@ class SetGUI:
                                     command=self.give_up, width=15)
         self.give_up_btn.pack(side=tk.LEFT, padx=5)
         
+        self.hint_btn = tk.Button(control_frame, text=f"Hint ({self.max_hints - self.hint_count} left)",
+                                  command=self.show_hint, width=12)
+        self.hint_btn.pack(side=tk.LEFT, padx=5)
+        
         self.score_label = tk.Label(control_frame, text=f"Score: {self.game.score}", width=10)
         self.score_label.pack(side=tk.LEFT, padx=10)
         
         self.count_label = tk.Label(control_frame, text=f"Played: {self.played_count}", width=10)
         self.count_label.pack(side=tk.LEFT, padx=5)
     
+    def update_hint_button(self):
+        remaining = self.max_hints - self.hint_count
+        self.hint_btn.config(text=f"Hint ({remaining} left)")
+        can_hint = (
+            remaining > 0
+            and not self.freeze
+            and not self.selected_indices
+            and not self.hint_indices
+        )
+        self.hint_btn.config(state=tk.NORMAL if can_hint else tk.DISABLED)
+
+    def stop_hint_flash(self):
+        if self.hint_after_id is not None:
+            self.root.after_cancel(self.hint_after_id)
+            self.hint_after_id = None
+        if self.hint_indices:
+            for idx in self.hint_indices:
+                if idx < self.visible_count:
+                    canvas = self.get_canvas_for_card_index(idx)
+                    canvas.config(bg='lightblue' if idx in self.selected_indices else 'white')
+            self.hint_indices = []
+        self.hint_flash_on = False
+
+    def _flash_hint(self):
+        if not self.hint_indices:
+            self.hint_after_id = None
+            return
+        self.hint_flash_on = not self.hint_flash_on
+        bg_color = 'gold' if self.hint_flash_on else 'white'
+        for idx in self.hint_indices:
+            if idx < self.visible_count:
+                self.get_canvas_for_card_index(idx).config(bg=bg_color)
+        self.hint_after_id = self.root.after(400, self._flash_hint)
+
+    def show_hint(self):
+        if (
+            self.freeze
+            or self.selected_indices
+            or self.hint_indices
+            or self.hint_count >= self.max_hints
+        ):
+            return
+
+        hint_set = self.game.find_hint_set(self.cards[:self.visible_count])
+        if hint_set is None:
+            can_give_up = (
+                self.give_up_count < self.max_give_ups
+                and self.game.cards_remaining_in_deck() > 0
+            )
+            if can_give_up:
+                should_give_up = messagebox.askyesno(
+                    "No Valid SET",
+                    "No valid SET is currently on the board.\n\nWould you like to Give Up to add 3 extra cards?",
+                )
+                if should_give_up:
+                    self.give_up()
+            else:
+                messagebox.showinfo(
+                    "No Valid SET",
+                    "No valid SET is currently on the board, and no extra cards can be added.",
+                )
+            self.update_hint_button()
+            return
+
+        self.hint_count += 1
+        self.hint_indices = list(hint_set)
+        self.hint_flash_on = False
+        self.update_hint_button()
+        self._flash_hint()
+
     def show_help(self):
+        self.stop_hint_flash()
+        self.update_hint_button()
         help_text = """SET Card Game Rules:
 
 Operation Manual:
@@ -219,9 +307,12 @@ Scoring: +1 for correct SET, -1 for incorrect guess"""
         if self.give_up_count >= self.max_give_ups or self.freeze:
             return
         
+        self.stop_hint_flash()
+        
         extra_cards = self.game.get_replacement_cards(3)
         if not extra_cards:
             messagebox.showinfo("No More Cards", "No more cards available in deck!")
+            self.update_hint_button()
             return
             
         column = 4 + self.give_up_count
@@ -241,6 +332,7 @@ Scoring: +1 for correct SET, -1 for incorrect guess"""
         self.give_up_btn.config(text=f"Give Up ({self.max_give_ups - self.give_up_count} left)")
         if self.give_up_count >= self.max_give_ups:
             self.give_up_btn.config(state=tk.DISABLED)
+        self.update_hint_button()
     
     def get_canvas_for_card_index(self, idx):
         if idx < VISIBLE_CARDS:
@@ -307,6 +399,7 @@ Scoring: +1 for correct SET, -1 for incorrect guess"""
         self.root.quit()
     
     def continue_game(self):
+        self.stop_hint_flash()
         self.clear_selected_display()
         
         # Remove selected cards
@@ -330,6 +423,7 @@ Scoring: +1 for correct SET, -1 for incorrect guess"""
         
         self.selected_indices = []
         self.freeze = False
+        self.update_hint_button()
     
     def reorder_and_redraw_cards(self):
         # Clear all canvases

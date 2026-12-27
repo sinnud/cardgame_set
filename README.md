@@ -1,6 +1,6 @@
 # SET Card Game
 
-A Python implementation of the classic SET card game with a graphical user interface.
+A Python (tkinter) and Web (HTML/CSS/JavaScript) implementation of the classic SET card game.
 
 ## About SET
 
@@ -8,11 +8,16 @@ SET is a real-time card game where players identify patterns in cards with diffe
 
 ## Features
 
-- Interactive GUI using Python's tkinter
+- Two playable versions: desktop GUI (Python/tkinter) and browser-based Web app (HTML/CSS/JavaScript)
 - Visual card representations with shapes, colors, and patterns
 - Score tracking and game statistics
 - Help system with complete rules
-- "Give Up" option to add more cards when stuck
+- "Give Up" option to add 3 more cards when stuck (up to 3 times, max 21 cards on board)
+- "Hint" button to continuously flash a valid SET on the board (up to 7 times per game)
+  - Available only when no cards are currently selected
+  - Stops flashing on your next action (selecting a card, Give Up, Help, or next round)
+  - If no valid SET is on the board, prompts you to use "Give Up" without spending a hint
+- Responsive Web layout for desktop, tablet, and mobile screens
 
 ## Requirements
 
@@ -65,8 +70,21 @@ venv\Scripts\activate
 
 ## Running the Game
 
+### Python Desktop Version (tkinter)
+
 ```bash
 python src/set_gui.py
+```
+
+### Web Version (HTML/CSS/JavaScript)
+
+No installation or build step is required. Either:
+
+- Open `index.html` directly in any modern web browser, **or**
+- Serve the project locally and open `http://localhost:8000`:
+
+```bash
+python3 -m http.server 8000
 ```
 
 ## How to Play
@@ -75,7 +93,8 @@ python src/set_gui.py
 2. **Selection:** Click up to 3 cards to select them
 3. **Validation:** After selecting 3 cards, the game checks if they form a valid SET
 4. **Scoring:** +1 for correct SET, -1 for incorrect guess
-5. **Give Up:** Add 3 more cards when stuck (limited to 3 times)
+5. **Give Up:** Add 3 more cards when stuck (limited to 3 times, up to 21 cards on board)
+6. **Hint:** Highlight and flash a valid SET when no cards are selected (limited to 7 times per game; disabled while flashing or when cards are selected)
 
 ## SET Rules
 
@@ -99,10 +118,13 @@ A valid SET consists of three cards where **each property** is either:
 ```
 cardgame_set/
 ├── src/
-│   ├── core.py      # Game logic and SET validation
-│   └── set_gui.py   # GUI interface using tkinter
+│   ├── core.py      # Game logic, SET validation, and hint search
+│   └── set_gui.py   # Desktop GUI interface using tkinter
+├── index.html       # Web version entry point
+├── script.js        # Web version game logic and UI interactions
+├── style.css        # Web version styling, animations, and responsive layout
 ├── requirements.txt # Dependencies (none required)
-└── README.md       # This file
+└── README.md        # This file
 ```
 
 ## License
