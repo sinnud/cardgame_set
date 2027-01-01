@@ -1,0 +1,12 @@
+[package]
+name = "cardgame_set"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "cardgame_set"
+path = "rustsrc/main.rs"
+
+[dependencies]
+eframe = "0.31"
+rand = "0.8"
